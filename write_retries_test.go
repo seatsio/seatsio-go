@@ -1259,3 +1259,69 @@ func TestAZeroKeyInTheContextFailsBeforeSending(t *testing.T) {
 	require.ErrorContains(t, err, "zero value")
 	require.Zero(t, requests.count())
 }
+
+func redirectTo(status int, location string, keyStatus string) step {
+	return func(w http.ResponseWriter) {
+		w.Header().Set("Location", location)
+		if keyStatus != "" {
+			w.Header().Set(shared.IdempotencyKeyStatusHeader, keyStatus)
+		}
+		w.WriteHeader(status)
+	}
+}
+
+func TestAWriteDoesNotFollowARedirect(t *testing.T) {
+	for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete} {
+		for _, status := range []int{301, 302, 303, 307, 308} {
+			t.Run(fmt.Sprintf("%s %d", method, status), func(t *testing.T) {
+				server, requests := scriptedServer(t, redirectTo(status, closedServerURL(t)+"/elsewhere", ""))
+				client := newTestClient(server.URL)
+
+				response, err := client.R().SetBody(eventBody).Send(method, "/")
+				err = shared.AssertOkWithoutResult(response, err)
+
+				require.Equal(t, 1, requests.count())
+				require.Equal(t, 0, client.clock.sleepCount())
+				requireOutcome(t, err, true, false)
+				var requestErr *shared.RequestError
+				require.ErrorAs(t, err, &requestErr)
+				var opErr *net.OpError
+				require.False(t, errors.As(err, &opErr), "no connection cause")
+				require.Equal(t, requests.keys()[0], requestErr.IdempotencyKey)
+			})
+		}
+	}
+}
+
+func TestARedirectedWriteIsSafeToRetryWithTheSameKeyWhenTheServerHonorsKeys(t *testing.T) {
+	server, requests := scriptedServer(t, redirectTo(http.StatusSeeOther, closedServerURL(t)+"/elsewhere", "executed"))
+
+	err := newTestClient(server.URL).post("/")
+
+	require.Equal(t, 1, requests.count())
+	requireOutcome(t, err, true, true)
+}
+
+func TestAGetFollowsARedirect(t *testing.T) {
+	requests := &requestRecorder{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.record(r)
+		if r.URL.Path == "/" {
+			http.Redirect(w, r, "/elsewhere", http.StatusFound)
+			return
+		}
+		reply(http.StatusOK, "", eventBody)(w)
+	}))
+	t.Cleanup(server.Close)
+	var body map[string]string
+
+	response, err := newTestClient(server.URL).R().SetSuccessResult(&body).Get("/")
+
+	require.NoError(t, shared.AssertOkWithoutResult(response, err))
+	require.Equal(t, "anEvent", body["key"])
+	var paths []string
+	for _, r := range requests.all() {
+		paths = append(paths, r.path)
+	}
+	require.Equal(t, []string{"/", "/elsewhere"}, paths)
+}

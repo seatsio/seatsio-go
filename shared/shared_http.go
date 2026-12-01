@@ -21,10 +21,11 @@ func ApiClient(secretKey string, baseUrl string, additionalHeaders ...Additional
 func ApiClientWithRetries(secretKey string, baseUrl string, retries *Retries, additionalHeaders ...AdditionalHeader) *req.Client {
 	client := req.C().SetBaseURL(baseUrl).
 		SetCommonBasicAuth(secretKey, "").
-		SetTimeout(10 * time.Second).
+		SetTimeout(10*time.Second).
 		SetCommonRetryCount(int(retries.maxRetries.Load())).
 		SetCommonRetryInterval(retries.interval).
 		SetCommonRetryCondition(retryCondition).
+		SetRedirectPolicy(writesDontFollowRedirects, req.DefaultRedirectPolicy()).
 		WrapRoundTripFunc(retries.sendWrites).
 		SetHTTP2ReadIdleTimeout(30 * time.Second)
 	headers := make(map[string]string)
@@ -45,6 +46,21 @@ func retryCondition(resp *req.Response, err error) bool {
 		return resp.Request.Context().Err() == nil && isResponseLost(resp, err)
 	}
 	return resp.StatusCode == 429
+}
+
+// writesDontFollowRedirects stops a write at the first redirect. Following one could send the write again (307/308
+// resend the body), and a failure to connect on the redirect hop would look like the write was never sent, so it
+// would be retried and reported as safe to resubmit. The API itself never redirects, so a 3xx on a write is returned
+// as an error whose outcome is unknown. Reads keep following redirects.
+func writesDontFollowRedirects(_ *http.Request, via []*http.Request) error {
+	if !isSafeMethod(via[0].Method) {
+		return http.ErrUseLastResponse
+	}
+	return nil
+}
+
+func isRedirect(resp *req.Response) bool {
+	return resp.StatusCode >= 300 && resp.StatusCode < 400
 }
 
 func backoff(min, max time.Duration) func(attempt int) time.Duration {
@@ -172,7 +188,8 @@ func AssertOkWithoutResult(result *req.Response, err error) error {
 	status := idempotencyKeyStatusOf(result.Header)
 	w := writeOf(result)
 	replayed := status == statusReplayed
-	outcomeUnknown := result.StatusCode >= 500 || isKeyInUse(result) || (w != nil && w.mayHaveRun && !replayed)
+	outcomeUnknown := result.StatusCode >= 500 || isKeyInUse(result) || isRedirect(result) ||
+		(w != nil && w.mayHaveRun && !replayed)
 	keyHonored := status.keyHonored()
 	if !status.known() {
 		keyHonored = w != nil && w.honorsKeys()
