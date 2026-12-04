@@ -177,3 +177,19 @@ func TestDeepSummaryByPriceModifier(t *testing.T) {
 	require.Equal(t, 1, report.Items["aisle"].BySection["NO_SECTION"].ByAvailability["not_available"])
 	require.Greater(t, report.Items[reports.NoPriceModifier].Count, 0)
 }
+
+func TestDeepSummaryReportsHaveByPriceModifierWhenPriceModifiersAreEnabled(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompanyWithPriceModifiersEnabled(t)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	event := createEventWithPriceModifiers(t, client, chartKey)
+	_, err := client.Events.ChangeObjectStatus(test_util.RequestContext(), []string{event.Key}, []string{"A-1"}, events.BOOKED)
+	require.NoError(t, err)
+
+	report, err := client.EventReports.DeepSummaryByStatus(test_util.RequestContext(), event.Key)
+	require.NoError(t, err)
+
+	require.Equal(t, 1, report.Items[events.BOOKED].ByPriceModifier["aisle"].Count)
+	require.Equal(t, 1, report.Items[events.FREE].ByPriceModifier["aisle"].Count)
+}

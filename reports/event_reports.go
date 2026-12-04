@@ -41,6 +41,7 @@ type EventDeepSummaryReportItem struct {
 	ByZone          map[string]EventSummaryReportItem `json:"byZone,omitempty"`
 	ByAvailability  map[string]EventSummaryReportItem `json:"byAvailability,omitempty"`
 	ByChannel       map[string]EventSummaryReportItem `json:"byChannel,omitempty"`
+	ByPriceModifier map[string]EventSummaryReportItem `json:"byPriceModifier,omitempty"`
 }
 
 type EventSummaryReportItem struct {
@@ -53,6 +54,7 @@ type EventSummaryReportItem struct {
 	ByAvailability       map[string]int `json:"byAvailability,omitempty"`
 	ByAvailabilityReason map[string]int `json:"byAvailabilityReason,omitempty"`
 	ByChannel            map[string]int `json:"byChannel,omitempty"`
+	ByPriceModifier      map[string]int `json:"byPriceModifier,omitempty"`
 }
 
 const (

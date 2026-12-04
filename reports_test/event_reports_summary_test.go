@@ -474,3 +474,33 @@ func TestSummaryByPriceModifier(t *testing.T) {
 	require.Equal(t, 1, report.Items["gold"].Count)
 	require.Greater(t, report.Items[reports.NoPriceModifier].Count, 0)
 }
+
+func TestSummaryReportsHaveByPriceModifierWhenPriceModifiersAreEnabled(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompanyWithPriceModifiersEnabled(t)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	event := createEventWithPriceModifiers(t, client, chartKey)
+	_, err := client.Events.ChangeObjectStatus(test_util.RequestContext(), []string{event.Key}, []string{"A-1"}, events.BOOKED)
+	require.NoError(t, err)
+
+	report, err := client.EventReports.SummaryByStatus(test_util.RequestContext(), event.Key)
+	require.NoError(t, err)
+
+	require.Equal(t, map[string]int{"aisle": 1}, report.Items[events.BOOKED].ByPriceModifier)
+	require.Equal(t, 1, report.Items[events.FREE].ByPriceModifier["aisle"])
+	require.Equal(t, 1, report.Items[events.FREE].ByPriceModifier["gold"])
+}
+
+func TestSummaryReportsHaveNoByPriceModifierWhenPriceModifiersAreDisabled(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompany(t)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	event := createEventWithPriceModifiers(t, client, chartKey)
+
+	report, err := client.EventReports.SummaryByStatus(test_util.RequestContext(), event.Key)
+	require.NoError(t, err)
+
+	require.Empty(t, report.Items[events.FREE].ByPriceModifier)
+}
