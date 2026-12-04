@@ -63,7 +63,7 @@ const (
 	NoCategory      string = "NO_CATEGORY"
 	NotAvailable    string = "not_available"
 	NotForSale      string = "not_for_sale"
-	NoPriceModifier string = "NO_PRICE_MODIFIER"
+	NoPriceModifier string = events.NoPriceModifier
 )
 
 type DetailedEventReport struct {
