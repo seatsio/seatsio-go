@@ -456,3 +456,21 @@ func TestSummaryByChannel(t *testing.T) {
 		"NO_CHANNEL": noChannelReport,
 	}, report.Items)
 }
+
+func TestSummaryByPriceModifier(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompany(t)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	event := createEventWithPriceModifiers(t, client, chartKey)
+	_, err := client.Events.ChangeObjectStatus(test_util.RequestContext(), []string{event.Key}, []string{"A-1"}, events.BOOKED)
+	require.NoError(t, err)
+
+	report, err := client.EventReports.SummaryByPriceModifier(test_util.RequestContext(), event.Key)
+	require.NoError(t, err)
+
+	require.Equal(t, 2, report.Items["aisle"].Count)
+	require.Equal(t, map[string]int{"booked": 1, "free": 1}, report.Items["aisle"].ByStatus)
+	require.Equal(t, 1, report.Items["gold"].Count)
+	require.Greater(t, report.Items[reports.NoPriceModifier].Count, 0)
+}
