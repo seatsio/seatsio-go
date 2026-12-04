@@ -59,8 +59,28 @@ func TestDetailedReportBySpecificPriceModifier(t *testing.T) {
 	items, err := client.EventReports.BySpecificPriceModifier(test_util.RequestContext(), event.Key, "aisle")
 	require.NoError(t, err)
 
-	labels := []string{items[0].Label, items[1].Label}
+	var labels []string
+	for _, item := range items {
+		labels = append(labels, item.Label)
+	}
 	require.ElementsMatch(t, []string{"A-1", "A-2"}, labels)
+}
+
+func TestDetailedReportBySpecificPriceModifierWithoutPriceModifier(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompany(t)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	event := createEventWithPriceModifiers(t, client, chartKey)
+
+	items, err := client.EventReports.BySpecificPriceModifier(test_util.RequestContext(), event.Key, reports.NoPriceModifier)
+	require.NoError(t, err)
+
+	require.NotEmpty(t, items)
+	for _, item := range items {
+		require.NotContains(t, []string{"A-1", "A-2", "B-1"}, item.Label)
+		require.Empty(t, item.PriceModifierKey)
+	}
 }
 
 func TestSummaryByPriceModifier(t *testing.T) {
