@@ -537,6 +537,14 @@ func (events *Events) RemoveObjectCategories(context context.Context, eventKey s
 	})
 }
 
+func (events *Events) RemoveObjectPriceModifiers(context context.Context, eventKey string) error {
+	return events.Update(context, eventKey, &UpdateEventParams{
+		EventParams: &EventParams{
+			ObjectPriceModifiers: &map[string]string{},
+		},
+	})
+}
+
 func (events *Events) MoveEventToNewChartCopy(context context.Context, eventKey string) (*Event, error) {
 	var event Event
 	result, err := events.Client.R().
