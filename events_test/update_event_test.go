@@ -265,3 +265,32 @@ func TestUpdateEventKeepsPriceModifiersWhenOmitted(t *testing.T) {
 	require.Equal(t, priceModifiers, updatedEvent.PriceModifiers)
 	require.Equal(t, objectPriceModifiers, updatedEvent.ObjectPriceModifiers)
 }
+
+func TestUpdateEventInSeasonOwnObjectPriceModifiers(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompany(t)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+	season, err := client.Seasons.CreateWithOptions(test_util.RequestContext(), chartKey, &seasons.CreateSeasonParams{
+		PriceModifiers:       &[]events.PriceModifier{{Key: "aisle", Name: "Aisle", Color: "#00AAFF"}},
+		ObjectPriceModifiers: &map[string]string{"A-1": "aisle", "A-2": "aisle"},
+	})
+	require.NoError(t, err)
+	eventsInSeason, err := client.Seasons.CreateEventsWithEventKeys(test_util.RequestContext(), season.Key, "event1")
+	require.NoError(t, err)
+
+	err = client.Events.Update(test_util.RequestContext(), eventsInSeason[0].Key, &events.UpdateEventParams{EventParams: &events.EventParams{
+		ObjectPriceModifiers: &map[string]string{"A-2": events.NoPriceModifier},
+	}})
+	require.NoError(t, err)
+
+	event, err := client.Events.Retrieve(test_util.RequestContext(), eventsInSeason[0].Key)
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"A-1": "aisle", "A-2": events.NoPriceModifier}, event.ObjectPriceModifiers)
+	require.Equal(t, map[string]string{"A-2": events.NoPriceModifier}, event.OwnObjectPriceModifiers)
+
+	objectInfos, err := client.Events.RetrieveObjectInfo(test_util.RequestContext(), event.Key, "A-1", "A-2")
+	require.NoError(t, err)
+	require.Equal(t, "aisle", objectInfos["A-1"].PriceModifierKey)
+	require.Empty(t, objectInfos["A-2"].PriceModifierKey)
+}
