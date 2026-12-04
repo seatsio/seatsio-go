@@ -16,6 +16,9 @@ type Event struct {
 	UpdatedOn                 *time.Time             `json:"updatedOn,omitempty"`
 	Categories                []Category             `json:"categories,omitempty"`
 	ObjectCategories          map[string]CategoryKey `json:"objectCategories,omitempty"`
+	PriceModifiers            []PriceModifier        `json:"priceModifiers,omitempty"`
+	ObjectPriceModifiers      map[string]string      `json:"objectPriceModifiers,omitempty"`
+	OwnObjectPriceModifiers   map[string]string      `json:"ownObjectPriceModifiers,omitempty"`
 	Channels                  []Channel              `json:"channels,omitempty"`
 	IsInThePast               bool                   `json:"isInThePast"`
 	PartialSeasonKeysForEvent []string               `json:"partialSeasonKeysForEvent,omitempty"`

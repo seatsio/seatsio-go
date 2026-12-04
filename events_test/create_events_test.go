@@ -239,3 +239,24 @@ func TestCreateMultipleEventsWithForSaleConfig(t *testing.T) {
 	require.Equal(t, forSaleConfig1, result.Events[0].ForSaleConfig)
 	require.Equal(t, forSaleConfig2, result.Events[1].ForSaleConfig)
 }
+
+func TestCreateMultipleEventsWithPriceModifiers(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompany(t)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+
+	priceModifiers := []events.PriceModifier{{Key: "aisle", Name: "Aisle", Color: "#00AAFF"}}
+	objectPriceModifiers := map[string]string{"A-1": "aisle"}
+	params := events.CreateMultipleEventParams{EventParams: &events.EventParams{
+		PriceModifiers:       &priceModifiers,
+		ObjectPriceModifiers: &objectPriceModifiers,
+	}}
+	result, err := client.Events.CreateMultiple(test_util.RequestContext(), chartKey, params, params)
+	require.NoError(t, err)
+
+	for _, event := range result.Events {
+		require.Equal(t, priceModifiers, event.PriceModifiers)
+		require.Equal(t, objectPriceModifiers, event.ObjectPriceModifiers)
+	}
+}
