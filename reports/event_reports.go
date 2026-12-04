@@ -56,13 +56,14 @@ type EventSummaryReportItem struct {
 }
 
 const (
-	NoOrderId    string = "NO_ORDER_ID"
-	NoSection    string = "NO_SECTION"
-	Available    string = "available"
-	NoChannel    string = "NO_CHANNEL"
-	NoCategory   string = "NO_CATEGORY"
-	NotAvailable string = "not_available"
-	NotForSale   string = "not_for_sale"
+	NoOrderId       string = "NO_ORDER_ID"
+	NoSection       string = "NO_SECTION"
+	Available       string = "available"
+	NoChannel       string = "NO_CHANNEL"
+	NoCategory      string = "NO_CATEGORY"
+	NotAvailable    string = "not_available"
+	NotForSale      string = "not_for_sale"
+	NoPriceModifier string = "NO_PRICE_MODIFIER"
 )
 
 type DetailedEventReport struct {
@@ -167,6 +168,14 @@ func (reports *EventReports) BySpecificCategoryKey(context context.Context, even
 	return reports.fetchReportWithFilter(context, eventKey, "byCategoryKey", key)
 }
 
+func (reports *EventReports) ByPriceModifier(context context.Context, eventKey string) (*DetailedEventReport, error) {
+	return reports.fetchReport(context, eventKey, "byPriceModifier")
+}
+
+func (reports *EventReports) BySpecificPriceModifier(context context.Context, eventKey string, priceModifierKey string) ([]events.EventObjectInfo, error) {
+	return reports.fetchReportWithFilter(context, eventKey, "byPriceModifier", priceModifierKey)
+}
+
 func (reports *EventReports) ByLabel(context context.Context, eventKey string) (*DetailedEventReport, error) {
 	return reports.fetchReport(context, eventKey, "byLabel")
 }
@@ -231,6 +240,10 @@ func (reports *EventReports) SummaryByCategoryLabel(context context.Context, eve
 	return reports.fetchEventSummaryReport(context, "byCategoryLabel", eventKey)
 }
 
+func (reports *EventReports) SummaryByPriceModifier(context context.Context, eventKey string) (*EventSummaryReport, error) {
+	return reports.fetchEventSummaryReport(context, "byPriceModifier", eventKey)
+}
+
 func (reports *EventReports) SummaryBySection(context context.Context, eventKey string) (*EventSummaryReport, error) {
 	return reports.fetchEventSummaryReport(context, "bySection", eventKey)
 }
@@ -265,6 +278,10 @@ func (reports *EventReports) DeepSummaryByCategoryKey(context context.Context, e
 
 func (reports *EventReports) DeepSummaryByCategoryLabel(context context.Context, eventKey string) (*EventDeepSummaryReport, error) {
 	return reports.fetchEventDeepSummaryReport(context, "byCategoryLabel", eventKey)
+}
+
+func (reports *EventReports) DeepSummaryByPriceModifier(context context.Context, eventKey string) (*EventDeepSummaryReport, error) {
+	return reports.fetchEventDeepSummaryReport(context, "byPriceModifier", eventKey)
 }
 
 func (reports *EventReports) DeepSummaryBySection(context context.Context, eventKey string) (*EventDeepSummaryReport, error) {
