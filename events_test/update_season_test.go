@@ -128,3 +128,46 @@ func TestUpdateSeasonForSalePropagated(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, updatedSeason.ForSalePropagated)
 }
+
+func TestUpdateSeasonPriceModifiers(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompany(t)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+	season, err := client.Seasons.Create(test_util.RequestContext(), chartKey)
+	require.NoError(t, err)
+
+	priceModifiers := []events.PriceModifier{{Key: "aisle", Name: "Aisle", Color: "#00AAFF"}}
+	objectPriceModifiers := map[string]string{"A-1": "aisle"}
+	err = client.Seasons.Update(test_util.RequestContext(), season.Key, &seasons.UpdateSeasonParams{
+		PriceModifiers:       &priceModifiers,
+		ObjectPriceModifiers: &objectPriceModifiers,
+	})
+	require.NoError(t, err)
+
+	updatedSeason, err := client.Seasons.Retrieve(test_util.RequestContext(), season.Key)
+	require.NoError(t, err)
+	require.Equal(t, priceModifiers, updatedSeason.PriceModifiers)
+	require.Equal(t, objectPriceModifiers, updatedSeason.ObjectPriceModifiers)
+}
+
+func TestUpdateSeasonRemoveObjectPriceModifiers(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompany(t)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+	season, err := client.Seasons.CreateWithOptions(test_util.RequestContext(), chartKey, &seasons.CreateSeasonParams{
+		PriceModifiers:       &[]events.PriceModifier{{Key: "aisle", Name: "Aisle", Color: "#00AAFF"}},
+		ObjectPriceModifiers: &map[string]string{"A-1": "aisle"},
+	})
+	require.NoError(t, err)
+
+	err = client.Seasons.Update(test_util.RequestContext(), season.Key, &seasons.UpdateSeasonParams{
+		ObjectPriceModifiers: &map[string]string{},
+	})
+	require.NoError(t, err)
+
+	updatedSeason, err := client.Seasons.Retrieve(test_util.RequestContext(), season.Key)
+	require.NoError(t, err)
+	require.Empty(t, updatedSeason.ObjectPriceModifiers)
+}
