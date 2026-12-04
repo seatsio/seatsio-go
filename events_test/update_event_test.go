@@ -195,3 +195,73 @@ func TestUpdateEventIsInThePast(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, updatedEvent.IsInThePast)
 }
+
+func TestUpdateEventPriceModifiers(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompany(t)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+	event, err := client.Events.Create(test_util.RequestContext(), &events.CreateEventParams{ChartKey: chartKey})
+	require.NoError(t, err)
+
+	priceModifiers := []events.PriceModifier{{Key: "aisle", Name: "Aisle", Color: "#00AAFF"}}
+	objectPriceModifiers := map[string]string{"A-1": "aisle"}
+	err = client.Events.Update(test_util.RequestContext(), event.Key, &events.UpdateEventParams{EventParams: &events.EventParams{
+		PriceModifiers:       &priceModifiers,
+		ObjectPriceModifiers: &objectPriceModifiers,
+	}})
+	require.NoError(t, err)
+
+	updatedEvent, err := client.Events.Retrieve(test_util.RequestContext(), event.Key)
+	require.NoError(t, err)
+	require.Equal(t, priceModifiers, updatedEvent.PriceModifiers)
+	require.Equal(t, objectPriceModifiers, updatedEvent.ObjectPriceModifiers)
+	require.Equal(t, objectPriceModifiers, updatedEvent.OwnObjectPriceModifiers)
+}
+
+func TestUpdateEventRemoveObjectPriceModifiers(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompany(t)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+	priceModifiers := []events.PriceModifier{{Key: "aisle", Name: "Aisle", Color: "#00AAFF"}}
+	event, err := client.Events.Create(test_util.RequestContext(), &events.CreateEventParams{ChartKey: chartKey, EventParams: &events.EventParams{
+		PriceModifiers:       &priceModifiers,
+		ObjectPriceModifiers: &map[string]string{"A-1": "aisle"},
+	}})
+	require.NoError(t, err)
+
+	err = client.Events.Update(test_util.RequestContext(), event.Key, &events.UpdateEventParams{EventParams: &events.EventParams{
+		ObjectPriceModifiers: &map[string]string{},
+	}})
+	require.NoError(t, err)
+
+	updatedEvent, err := client.Events.Retrieve(test_util.RequestContext(), event.Key)
+	require.NoError(t, err)
+	require.Empty(t, updatedEvent.ObjectPriceModifiers)
+	require.Equal(t, priceModifiers, updatedEvent.PriceModifiers)
+}
+
+func TestUpdateEventKeepsPriceModifiersWhenOmitted(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompany(t)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+	priceModifiers := []events.PriceModifier{{Key: "aisle", Name: "Aisle", Color: "#00AAFF"}}
+	objectPriceModifiers := map[string]string{"A-1": "aisle"}
+	event, err := client.Events.Create(test_util.RequestContext(), &events.CreateEventParams{ChartKey: chartKey, EventParams: &events.EventParams{
+		PriceModifiers:       &priceModifiers,
+		ObjectPriceModifiers: &objectPriceModifiers,
+	}})
+	require.NoError(t, err)
+
+	err = client.Events.Update(test_util.RequestContext(), event.Key, &events.UpdateEventParams{EventParams: &events.EventParams{
+		Name: "a new name",
+	}})
+	require.NoError(t, err)
+
+	updatedEvent, err := client.Events.Retrieve(test_util.RequestContext(), event.Key)
+	require.NoError(t, err)
+	require.Equal(t, priceModifiers, updatedEvent.PriceModifiers)
+	require.Equal(t, objectPriceModifiers, updatedEvent.ObjectPriceModifiers)
+}
