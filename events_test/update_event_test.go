@@ -266,7 +266,7 @@ func TestUpdateEventKeepsPriceModifiersWhenOmitted(t *testing.T) {
 	require.Equal(t, objectPriceModifiers, updatedEvent.ObjectPriceModifiers)
 }
 
-func TestUpdateEventInSeasonOwnObjectPriceModifiers(t *testing.T) {
+func TestNoPriceModifierTakesAwayTheSeasonsPriceModifierForOneEventInTheSeason(t *testing.T) {
 	t.Parallel()
 	company := test_util.CreateTestCompany(t)
 	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
