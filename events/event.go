@@ -22,4 +22,5 @@ type Event struct {
 	Channels                  []Channel              `json:"channels,omitempty"`
 	IsInThePast               bool                   `json:"isInThePast"`
 	PartialSeasonKeysForEvent []string               `json:"partialSeasonKeysForEvent,omitempty"`
+	Season                    *SeasonData            `json:"season,omitempty"`
 }
