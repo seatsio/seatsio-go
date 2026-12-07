@@ -537,6 +537,15 @@ func (events *Events) RemoveObjectCategories(context context.Context, eventKey s
 	})
 }
 
+func (events *Events) RemovePriceModifiers(context context.Context, eventKey string) error {
+	return events.Update(context, eventKey, &UpdateEventParams{
+		EventParams: &EventParams{
+			PriceModifiers:       &[]PriceModifier{},
+			ObjectPriceModifiers: &map[string]string{},
+		},
+	})
+}
+
 func (events *Events) RemoveObjectPriceModifiers(context context.Context, eventKey string) error {
 	return events.Update(context, eventKey, &UpdateEventParams{
 		EventParams: &EventParams{
