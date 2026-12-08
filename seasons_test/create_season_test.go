@@ -181,3 +181,21 @@ func TestForSalePropagatedCanBePassedIn(t *testing.T) {
 
 	require.False(t, season.ForSalePropagated)
 }
+
+func TestCreateSeasonWithPriceModifiers(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompany(t)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+
+	priceModifiers := []events.PriceModifier{{Key: "aisle", Name: "Aisle", Color: "#00AAFF"}}
+	objectPriceModifiers := map[string]string{"A-1": "aisle"}
+	season, err := client.Seasons.CreateWithOptions(test_util.RequestContext(), chartKey, &seasons.CreateSeasonParams{
+		PriceModifiers:       &priceModifiers,
+		ObjectPriceModifiers: &objectPriceModifiers,
+	})
+	require.NoError(t, err)
+
+	require.Equal(t, priceModifiers, season.PriceModifiers)
+	require.Equal(t, objectPriceModifiers, season.ObjectPriceModifiers)
+}

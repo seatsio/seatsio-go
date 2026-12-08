@@ -200,3 +200,41 @@ func TestCreateEventWithForSaleConfig(t *testing.T) {
 
 	require.Equal(t, forSaleConfig, event.ForSaleConfig)
 }
+
+func TestCreateEventWithPriceModifiers(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompany(t)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+
+	priceModifiers := []events.PriceModifier{
+		{Key: "aisle", Name: "Aisle", Color: "#00AAFF"},
+		{Key: "gold", Name: "Gold", Color: "#FFD700"},
+	}
+	objectPriceModifiers := map[string]string{"A-1": "aisle", "A-2": "gold"}
+	event, err := client.Events.Create(test_util.RequestContext(), &events.CreateEventParams{ChartKey: chartKey, EventParams: &events.EventParams{
+		PriceModifiers:       &priceModifiers,
+		ObjectPriceModifiers: &objectPriceModifiers,
+	}})
+	require.NoError(t, err)
+
+	require.Equal(t, priceModifiers, event.PriceModifiers)
+	require.Equal(t, objectPriceModifiers, event.ObjectPriceModifiers)
+}
+
+func TestCreateEventWithPriceModifierWithoutColor(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompany(t)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+
+	event, err := client.Events.Create(test_util.RequestContext(), &events.CreateEventParams{ChartKey: chartKey, EventParams: &events.EventParams{
+		PriceModifiers: &[]events.PriceModifier{{Key: "aisle", Name: "Aisle"}},
+	}})
+	require.NoError(t, err)
+
+	require.Len(t, event.PriceModifiers, 1)
+	require.Equal(t, "aisle", event.PriceModifiers[0].Key)
+	require.Equal(t, "Aisle", event.PriceModifiers[0].Name)
+	require.NotEmpty(t, event.PriceModifiers[0].Color)
+}

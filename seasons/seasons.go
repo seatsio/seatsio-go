@@ -13,27 +13,31 @@ type Seasons struct {
 }
 
 type CreateSeasonParams struct {
-	ChartKey           string                         `json:"chartKey"`
-	Key                string                         `json:"key,omitempty"`
-	Name               string                         `json:"name,omitempty"`
-	TableBookingConfig *events.TableBookingConfig     `json:"tableBookingConfig,omitempty"`
-	ObjectCategories   *map[string]events.CategoryKey `json:"objectCategories,omitempty"`
-	Categories         *[]events.Category             `json:"categories,omitempty"`
-	EventKeys          []string                       `json:"eventKeys,omitempty"`
-	NumberOfEvents     int                            `json:"numberOfEvents,omitempty"`
-	Channels           *[]events.CreateChannelParams  `json:"channels,omitempty"`
-	ForSaleConfig      *events.ForSaleConfig          `json:"forSaleConfig,omitempty"`
-	ForSalePropagated  *bool                          `json:"forSalePropagated,omitempty"`
+	ChartKey             string                         `json:"chartKey"`
+	Key                  string                         `json:"key,omitempty"`
+	Name                 string                         `json:"name,omitempty"`
+	TableBookingConfig   *events.TableBookingConfig     `json:"tableBookingConfig,omitempty"`
+	ObjectCategories     *map[string]events.CategoryKey `json:"objectCategories,omitempty"`
+	Categories           *[]events.Category             `json:"categories,omitempty"`
+	PriceModifiers       *[]events.PriceModifier        `json:"priceModifiers,omitempty"`
+	ObjectPriceModifiers *map[string]string             `json:"objectPriceModifiers,omitempty"`
+	EventKeys            []string                       `json:"eventKeys,omitempty"`
+	NumberOfEvents       int                            `json:"numberOfEvents,omitempty"`
+	Channels             *[]events.CreateChannelParams  `json:"channels,omitempty"`
+	ForSaleConfig        *events.ForSaleConfig          `json:"forSaleConfig,omitempty"`
+	ForSalePropagated    *bool                          `json:"forSalePropagated,omitempty"`
 }
 
 type UpdateSeasonParams struct {
-	EventKey           string                         `json:"eventKey,omitempty"`
-	Name               string                         `json:"name,omitempty"`
-	TableBookingConfig *events.TableBookingConfig     `json:"tableBookingConfig,omitempty"`
-	ObjectCategories   *map[string]events.CategoryKey `json:"objectCategories,omitempty"`
-	Categories         *[]events.Category             `json:"categories,omitempty"`
-	Channels           *[]events.CreateChannelParams  `json:"channels,omitempty"`
-	ForSalePropagated  *bool                          `json:"forSalePropagated,omitempty"`
+	EventKey             string                         `json:"eventKey,omitempty"`
+	Name                 string                         `json:"name,omitempty"`
+	TableBookingConfig   *events.TableBookingConfig     `json:"tableBookingConfig,omitempty"`
+	ObjectCategories     *map[string]events.CategoryKey `json:"objectCategories,omitempty"`
+	Categories           *[]events.Category             `json:"categories,omitempty"`
+	PriceModifiers       *[]events.PriceModifier        `json:"priceModifiers,omitempty"`
+	ObjectPriceModifiers *map[string]string             `json:"objectPriceModifiers,omitempty"`
+	Channels             *[]events.CreateChannelParams  `json:"channels,omitempty"`
+	ForSalePropagated    *bool                          `json:"forSalePropagated,omitempty"`
 }
 
 type CreatePartialSeasonParams struct {

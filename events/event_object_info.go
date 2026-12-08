@@ -24,6 +24,8 @@ type EventObjectInfo struct {
 	IDs                            IDs                       `json:"ids,omitempty"`
 	CategoryLabel                  string                    `json:"categoryLabel,omitempty"`
 	CategoryKey                    CategoryKey               `json:"categoryKey,omitempty"`
+	PriceModifierKey               string                    `json:"priceModifierKey,omitempty"`
+	PriceModifierName              string                    `json:"priceModifierName,omitempty"`
 	TicketType                     string                    `json:"ticketType,omitempty"`
 	HoldToken                      string                    `json:"holdToken,omitempty"`
 	ObjectType                     string                    `json:"objectType,omitempty"`

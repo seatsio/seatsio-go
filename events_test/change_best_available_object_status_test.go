@@ -275,3 +275,24 @@ func TestChangeBestAvailableObjectStatusWithAccessibleSeats(t *testing.T) {
 	require.True(t, bestAvailableResult.NextToEachOther)
 	require.Equal(t, []string{"A-6", "A-7", "A-8"}, bestAvailableResult.Objects)
 }
+
+func TestChangeBestAvailableObjectStatusWithPriceModifiers(t *testing.T) {
+	t.Parallel()
+	company := test_util.CreateTestCompany(t)
+	chartKey := test_util.CreateTestChart(t, company.Admin.SecretKey)
+	client := seatsio.NewSeatsioClient(test_util.BaseUrl, company.Admin.SecretKey)
+	event, err := client.Events.Create(test_util.RequestContext(), &events.CreateEventParams{ChartKey: chartKey, EventParams: &events.EventParams{
+		PriceModifiers:       &[]events.PriceModifier{{Key: "aisle", Name: "Aisle"}},
+		ObjectPriceModifiers: &map[string]string{"C-4": "aisle", "C-5": "aisle", "C-6": "aisle"},
+	}})
+	require.NoError(t, err)
+
+	bestAvailableResult, err := client.Events.ChangeBestAvailableObjectStatus(test_util.RequestContext(), event.Key, &events.BestAvailableStatusChangeParams{
+		Status:        events.BOOKED,
+		BestAvailable: events.BestAvailableParams{Number: 3, PriceModifiers: []string{"aisle"}},
+	})
+	require.NoError(t, err)
+
+	require.Equal(t, []string{"C-4", "C-5", "C-6"}, bestAvailableResult.Objects)
+	require.Equal(t, "aisle", bestAvailableResult.ObjectDetails["C-4"].PriceModifierKey)
+}

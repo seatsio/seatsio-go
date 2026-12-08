@@ -13,13 +13,15 @@ type Events struct {
 }
 
 type EventParams struct {
-	EventKey           string                  `json:"eventKey,omitempty"`
-	Name               string                  `json:"name,omitempty"`
-	Date               string                  `json:"date,omitempty"`
-	TableBookingConfig *TableBookingConfig     `json:"tableBookingConfig,omitempty"`
-	ObjectCategories   *map[string]CategoryKey `json:"objectCategories,omitempty"`
-	Categories         *[]Category             `json:"categories,omitempty"`
-	Channels           *[]CreateChannelParams  `json:"channels,omitempty"`
+	EventKey             string                  `json:"eventKey,omitempty"`
+	Name                 string                  `json:"name,omitempty"`
+	Date                 string                  `json:"date,omitempty"`
+	TableBookingConfig   *TableBookingConfig     `json:"tableBookingConfig,omitempty"`
+	ObjectCategories     *map[string]CategoryKey `json:"objectCategories,omitempty"`
+	Categories           *[]Category             `json:"categories,omitempty"`
+	Channels             *[]CreateChannelParams  `json:"channels,omitempty"`
+	PriceModifiers       *[]PriceModifier        `json:"priceModifiers,omitempty"`
+	ObjectPriceModifiers *map[string]string      `json:"objectPriceModifiers,omitempty"`
 }
 
 type CreateEventParams struct {
@@ -124,6 +126,7 @@ type BestAvailableParams struct {
 	ExtraData       []ExtraData   `json:"extraData,omitempty"`
 	TicketTypes     []string      `json:"ticketTypes,omitempty"`
 	AccessibleSeats int           `json:"accessibleSeats,omitempty"`
+	PriceModifiers  []string      `json:"priceModifiers,omitempty"`
 }
 
 type ExtraData = map[string]any
@@ -530,6 +533,23 @@ func (events *Events) RemoveObjectCategories(context context.Context, eventKey s
 	return events.Update(context, eventKey, &UpdateEventParams{
 		EventParams: &EventParams{
 			ObjectCategories: &map[string]CategoryKey{},
+		},
+	})
+}
+
+func (events *Events) RemovePriceModifiers(context context.Context, eventKey string) error {
+	return events.Update(context, eventKey, &UpdateEventParams{
+		EventParams: &EventParams{
+			PriceModifiers:       &[]PriceModifier{},
+			ObjectPriceModifiers: &map[string]string{},
+		},
+	})
+}
+
+func (events *Events) RemoveObjectPriceModifiers(context context.Context, eventKey string) error {
+	return events.Update(context, eventKey, &UpdateEventParams{
+		EventParams: &EventParams{
+			ObjectPriceModifiers: &map[string]string{},
 		},
 	})
 }
