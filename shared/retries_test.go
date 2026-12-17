@@ -780,6 +780,23 @@ func TestAServerErrorFollowedByARetryAfterOverThirtySecondsKeepsTheOutcomeUnknow
 	require.Len(t, server.requests(), 2)
 }
 
+func TestAWriteWithAnUnknownOutcomeIsNotRetriedOnceTheServerIgnoresItsKey(t *testing.T) {
+	cases := map[string]reply{
+		"a 429":        rateLimited(idempotencyKeyStatusHeader, "ignored"),
+		"a key in use": keyInUse(idempotencyKeyStatusHeader, " Ignored "),
+	}
+	for name, secondReply := range cases {
+		t.Run(name, func(t *testing.T) {
+			server := serve(t, executedServerError(), secondReply, ok())
+
+			_, err := clientFor(server.URL).post()
+
+			require.True(t, writeFailureOf(t, err).OutcomeIsUnknown)
+			require.Len(t, server.requests(), 2)
+		})
+	}
+}
+
 func TestAServerErrorFollowedByAClientErrorFromAServerThatHandledTheKeyHasAKnownOutcome(t *testing.T) {
 	for _, keyStatus := range []string{"executed", "reused"} {
 		t.Run(keyStatus, func(t *testing.T) {

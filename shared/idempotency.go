@@ -57,7 +57,11 @@ func keyWasHonoured(resp *req.Response) bool {
 	return keyStatusOf(resp) == "executed"
 }
 
+func keyWasIgnored(resp *req.Response) bool {
+	return keyStatusOf(resp) == "ignored"
+}
+
 func keyWasHandled(resp *req.Response) bool {
 	status := keyStatusOf(resp)
-	return status != "" && status != "ignored"
+	return status != "" && !keyWasIgnored(resp)
 }

@@ -127,7 +127,7 @@ func (r *Retries) roundTrip(next req.RoundTripper) req.RoundTripper {
 				return resp, err
 			}
 			c.outcomeIsUnknown = result.outcomeIsUnknownAfter(c.outcomeIsUnknown)
-			if !result.isRetryable() || !r.waitBeforeRetry(callerContext, c, result) {
+			if !result.isRetryable() || result.couldRunAWriteThatMayHaveRunAgain(c.outcomeIsUnknown) || !r.waitBeforeRetry(callerContext, c, result) {
 				return resp, err
 			}
 		}
@@ -194,6 +194,10 @@ func (a attemptResult) isRetryable() bool {
 		return false
 	}
 	return !a.write || keyWasHonoured(a.resp)
+}
+
+func (a attemptResult) couldRunAWriteThatMayHaveRunAgain(outcomeIsUnknown bool) bool {
+	return a.write && outcomeIsUnknown && a.gotResponse() && keyWasIgnored(a.resp)
 }
 
 var statusesAnsweredBeforeTheKeyCheck = map[int]bool{
