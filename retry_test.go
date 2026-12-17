@@ -5,7 +5,6 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/seatsio/seatsio-go/v13/shared"
 	"github.com/stretchr/testify/require"
@@ -62,10 +61,7 @@ func TestRetriesPostOn429(t *testing.T) {
 	}))
 	defer server.Close()
 
-	response, err := shared.ApiClient("aSecretKey", server.URL).
-		SetCommonRetryFixedInterval(10*time.Millisecond).
-		R().
-		Post("/events")
+	response, err := shared.ApiClient("aSecretKey", server.URL).R().Post("/events")
 
 	require.NoError(t, err)
 	require.Equal(t, 204, response.StatusCode)
@@ -89,7 +85,6 @@ func TestDoesNotRetryWhenResponseBodyCannotBeParsed(t *testing.T) {
 
 	var event unparseableEvent
 	_, err := shared.ApiClient("aSecretKey", server.URL).
-		SetCommonRetryFixedInterval(10*time.Millisecond).
 		R().
 		SetSuccessResult(&event).
 		Get("/events/anEvent")
@@ -97,4 +92,3 @@ func TestDoesNotRetryWhenResponseBodyCannotBeParsed(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, int32(1), attempts.Load())
 }
-

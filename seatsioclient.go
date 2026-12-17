@@ -2,7 +2,6 @@ package seatsio
 
 import (
 	"errors"
-	"github.com/imroc/req/v3"
 	"github.com/seatsio/seatsio-go/v13/charts"
 	"github.com/seatsio/seatsio-go/v13/eventlog"
 	"github.com/seatsio/seatsio-go/v13/events"
@@ -14,9 +13,7 @@ import (
 	"github.com/seatsio/seatsio-go/v13/workspaces"
 )
 
-type seatsioClientNS struct {
-	apiClient *req.Client
-}
+type seatsioClientNS struct{}
 
 var ClientSupport seatsioClientNS
 
@@ -34,6 +31,7 @@ type SeatsioClient struct {
 	baseUrl      string
 	secretKey    string
 	workspaceKey string
+	retries      *shared.Retries
 	Workspaces   *workspaces.Workspaces
 	Charts       *charts.Charts
 	Events       *events.Events
@@ -48,10 +46,12 @@ type SeatsioClient struct {
 }
 
 func NewSeatsioClient(baseUrl string, secretKey string, additionalHeaders ...shared.AdditionalHeader) *SeatsioClient {
-	apiClient := shared.ApiClient(secretKey, baseUrl, additionalHeaders...)
+	retries := shared.NewRetries()
+	apiClient := shared.ApiClientWithRetries(secretKey, baseUrl, retries, additionalHeaders...)
 	client := &SeatsioClient{
 		baseUrl:    baseUrl,
 		secretKey:  secretKey,
+		retries:    retries,
 		Workspaces: &workspaces.Workspaces{Client: apiClient},
 		Charts: &charts.Charts{
 			Client:  apiClient,
@@ -67,7 +67,6 @@ func NewSeatsioClient(baseUrl string, secretKey string, additionalHeaders ...sha
 		EventLog:     &eventlog.EventLog{Client: apiClient},
 		TicketBuyers: &ticketbuyers.TicketBuyers{Client: apiClient},
 	}
-	ClientSupport.apiClient = apiClient
 	return client
 }
 
@@ -75,7 +74,7 @@ func (c *SeatsioClient) SetMaxRetries(count int) error {
 	if count < 0 {
 		return errors.New("retry count must not be negative")
 	}
-	ClientSupport.apiClient.SetCommonRetryCount(count)
+	c.retries.SetMaxRetries(count)
 	return nil
 }
 

@@ -2,6 +2,7 @@ package shared
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/imroc/req/v3"
 	"net/http"
@@ -12,17 +13,16 @@ import (
 type AdditionalHeader func(headers *map[string]string)
 
 func ApiClient(secretKey string, baseUrl string, additionalHeaders ...AdditionalHeader) *req.Client {
+	return ApiClientWithRetries(secretKey, baseUrl, NewRetries(), additionalHeaders...)
+}
+
+func ApiClientWithRetries(secretKey string, baseUrl string, retries *Retries, additionalHeaders ...AdditionalHeader) *req.Client {
 	client := req.C().SetBaseURL(baseUrl).
 		SetCommonBasicAuth(secretKey, "").
 		SetTimeout(10*time.Second).
-		SetCommonRetryCount(5).
-		SetCommonRetryBackoffInterval(400*time.Millisecond, 10*time.Second).
-		SetCommonRetryCondition(func(resp *req.Response, err error) bool {
-			if err != nil {
-				return resp.Response == nil && isIdempotent(resp)
-			}
-			return resp.StatusCode == 429
-		}).
+		SetRedirectPolicy(writesDoNotFollowRedirects, req.DefaultRedirectPolicy()).
+		SetResponseBodyTransformer(markWholeBodyRead).
+		WrapRoundTrip(retries.roundTrip).
 		SetHTTP2ReadIdleTimeout(30 * time.Second)
 	headers := make(map[string]string)
 	for _, opt := range additionalHeaders {
@@ -34,13 +34,11 @@ func ApiClient(secretKey string, baseUrl string, additionalHeaders ...Additional
 	return client
 }
 
-func isIdempotent(resp *req.Response) bool {
-	switch resp.Request.Method {
-	case http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodTrace:
-		return true
-	default:
-		return false
+func writesDoNotFollowRedirects(_ *http.Request, via []*http.Request) error {
+	if isWrite(via[0].Method) {
+		return http.ErrUseLastResponse
 	}
+	return nil
 }
 
 func AssertOk[T interface{}](result *req.Response, err error, data *T) (*T, error) {
@@ -76,22 +74,44 @@ func AssertOkArray[T interface{}](result *req.Response, err error, data *[]T) ([
 }
 
 func AssertOkWithoutResult(result *req.Response, err error) error {
+	failure := failureOf(result, err)
+	if failure == nil {
+		return nil
+	}
+	c := callOf(result)
+	if c == nil || c.idempotencyKey == "" {
+		return failure
+	}
+	details := WriteFailure{IdempotencyKey: c.idempotencyKey, OutcomeIsUnknown: c.outcomeIsUnknown}
+	if err == nil {
+		details.Status = result.StatusCode
+	}
+	var seatsioError *SeatsioError
+	if errors.As(failure, &seatsioError) {
+		seatsioError.WriteFailure = details
+		return seatsioError
+	}
+	return &RequestError{Err: failure, WriteFailure: details}
+}
+
+func failureOf(result *req.Response, err error) error {
 	if err != nil {
 		return err
 	}
-	if !result.IsSuccessState() {
-		if strings.Contains(result.GetHeader("content-type"), "application/json") {
-			errorResponse := &SeatsioErrorResponse{}
-			err := json.Unmarshal(result.Bytes(), errorResponse)
-			if err != nil {
-				return err
-			}
+	if result.IsSuccessState() {
+		return nil
+	}
+	if strings.Contains(result.GetHeader("content-type"), "application/json") {
+		errorResponse := &SeatsioErrorResponse{}
+		err := json.Unmarshal(result.Bytes(), errorResponse)
+		if err != nil {
+			return err
+		}
+		if len(errorResponse.Errors) > 0 {
 			return &SeatsioError{Message: errorResponse.Errors[0].Message, Code: errorResponse.Errors[0].Code}
-		} else {
-			return fmt.Errorf("server returned error %v. Body: %v", result.StatusCode, string(result.Bytes()))
 		}
 	}
-	return nil
+	return fmt.Errorf("server returned error %v. Body: %v", result.StatusCode, string(result.Bytes()))
 }
 
 func WithAdditionalHeader(key string, value string) AdditionalHeader {
