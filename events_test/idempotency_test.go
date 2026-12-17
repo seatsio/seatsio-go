@@ -20,9 +20,11 @@ import (
 var uuidV4 = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
 
 func companyAndChart(t *testing.T, idempotencyEnabled bool) (*test_util.TestCompany, string) {
-	company := test_util.CreateTestCompany(t)
+	var company *test_util.TestCompany
 	if idempotencyEnabled {
 		company = test_util.CreateTestCompanyWithIdempotencyEnabled(t)
+	} else {
+		company = test_util.CreateTestCompany(t)
 	}
 	return company, test_util.CreateTestChart(t, company.Admin.SecretKey)
 }

@@ -543,6 +543,32 @@ func TestAWriteWithAnUntrustedCertificateIsRetriedAndHasAKnownOutcome(t *testing
 	require.Equal(t, 0, attempts)
 }
 
+func hangingConnect(ctx context.Context, _, _ string) (net.Conn, error) {
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestAWriteWhoseConnectTimesOutIsRetriedAndHasAKnownOutcome(t *testing.T) {
+	client := clientFor("http://example.test")
+	client.client.SetTimeout(50 * time.Millisecond).SetDial(hangingConnect)
+
+	_, err := client.post()
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.False(t, writeFailureOf(t, err).OutcomeIsUnknown)
+	require.Len(t, client.clock.waits(), 2)
+}
+
+func TestAReadWhoseConnectTimesOutIsRetried(t *testing.T) {
+	client := clientFor("http://example.test")
+	client.client.SetTimeout(50 * time.Millisecond).SetDial(hangingConnect)
+
+	_, err := client.get()
+
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.Len(t, client.clock.waits(), 2)
+}
+
 func TestAReadThatIsNeverSentIsRetriedTwice(t *testing.T) {
 	client := clientFor("http://" + closedPort(t))
 

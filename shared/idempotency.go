@@ -12,6 +12,8 @@ const IdempotencyKeyHeader = "idempotency-key"
 
 const keyHeaderTheTransportDoesNotReplay = "idempotency-key"
 
+var keyHeadersTheTransportReplays = []string{IdempotencyKeyHeader, "X-Idempotency-Key"}
+
 const idempotencyKeyStatusHeader = "Idempotency-Key-Status"
 
 func isWrite(method string) bool {
@@ -29,13 +31,22 @@ func newIdempotencyKey() string {
 
 func sendOnlyTheCallsKey(r *req.Request, key string) {
 	for name := range r.Headers {
-		if strings.EqualFold(name, IdempotencyKeyHeader) {
+		if isKeyHeader(name) {
 			delete(r.Headers, name)
 		}
 	}
 	if key != "" {
 		r.Headers[keyHeaderTheTransportDoesNotReplay] = []string{key}
 	}
+}
+
+func isKeyHeader(name string) bool {
+	for _, keyHeader := range keyHeadersTheTransportReplays {
+		if strings.EqualFold(name, keyHeader) {
+			return true
+		}
+	}
+	return false
 }
 
 func keyStatusOf(resp *req.Response) string {

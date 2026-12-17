@@ -1,6 +1,7 @@
 package seatsio
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -68,27 +69,31 @@ func TestRetriesPostOn429(t *testing.T) {
 	require.Equal(t, int32(2), attempts.Load())
 }
 
-type unparseableEvent struct {
-	Key string `json:"key"`
+func serverRateLimitingFirstRequest(t *testing.T, attempts *atomic.Int32) *httptest.Server {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if attempts.Add(1) == 1 {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(server.Close)
+	return server
 }
 
-func TestDoesNotRetryWhenResponseBodyCannotBeParsed(t *testing.T) {
+func TestSetMaxRetriesChangesOnlyItsOwnClient(t *testing.T) {
 	t.Parallel()
-	var attempts atomic.Int32
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		attempts.Add(1)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte("{\"truncated"))
-	}))
-	defer server.Close()
+	var attemptsOfClientWithoutRetries, attemptsOfOtherClient atomic.Int32
+	clientWithoutRetries := NewSeatsioClient(serverRateLimitingFirstRequest(t, &attemptsOfClientWithoutRetries).URL, "aSecretKey")
+	otherClient := NewSeatsioClient(serverRateLimitingFirstRequest(t, &attemptsOfOtherClient).URL, "aSecretKey")
+	require.NoError(t, clientWithoutRetries.SetMaxRetries(0))
 
-	var event unparseableEvent
-	_, err := shared.ApiClient("aSecretKey", server.URL).
-		R().
-		SetSuccessResult(&event).
-		Get("/events/anEvent")
+	errWithoutRetries := clientWithoutRetries.Events.Delete(context.Background(), "anEvent")
+	errOfOtherClient := otherClient.Events.Delete(context.Background(), "anEvent")
 
-	require.Error(t, err)
-	require.Equal(t, int32(1), attempts.Load())
+	require.Error(t, errWithoutRetries)
+	require.Equal(t, int32(1), attemptsOfClientWithoutRetries.Load())
+	require.NoError(t, errOfOtherClient)
+	require.Equal(t, int32(2), attemptsOfOtherClient.Load())
 }
