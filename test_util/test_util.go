@@ -53,6 +53,10 @@ func CreateTestCompanyWithPriceModifiersEnabled(t *testing.T) *TestCompany {
 	return createTestCompany(t, map[string]any{"priceModifiersEnabled": true})
 }
 
+func CreateTestCompanyWithIdempotencyEnabled(t *testing.T) *TestCompany {
+	return createTestCompany(t, map[string]any{"idempotencyEnabled": true})
+}
+
 func createTestCompany(t *testing.T, params map[string]any) *TestCompany {
 	var testCompany TestCompany
 	result, err := req.C().
