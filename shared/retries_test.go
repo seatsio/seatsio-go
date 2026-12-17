@@ -308,15 +308,34 @@ func TestAKeyInTheAdditionalHeadersIsReplacedByTheCallsOwnKey(t *testing.T) {
 }
 
 func TestTheTransportDoesNotResendAWriteWhenAReusedConnectionBreaks(t *testing.T) {
-	server := serve(t, ok(), lostResponse(), ok())
-	client := clientFor(server.URL)
-	_, err := client.get()
-	require.NoError(t, err)
+	for name, additionalHeaders := range map[string][]AdditionalHeader{
+		"with the client's own key": nil,
+		"with an X-Idempotency-Key": {WithAdditionalHeader("X-Idempotency-Key", "aFixedKey")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			server := serve(t, ok(), lostResponse(), ok())
+			client := clientFor(server.URL, additionalHeaders...)
+			_, err := client.get()
+			require.NoError(t, err)
 
-	_, err = client.post()
+			_, err = client.post()
 
-	require.Error(t, err)
-	require.Len(t, server.requests(), 2)
+			require.Error(t, err)
+			require.Len(t, server.requests(), 2)
+		})
+	}
+}
+
+func TestAnXIdempotencyKeyIsNotSent(t *testing.T) {
+	server := serve(t, ok(), ok())
+	client := clientFor(server.URL, WithAdditionalHeader("X-Idempotency-Key", "aFixedKey"))
+
+	_, _ = client.post()
+	_, _ = client.get()
+
+	for _, r := range server.requests() {
+		require.Empty(t, r.header.Values("X-Idempotency-Key"))
+	}
 }
 
 func TestRetriesAfter429SendTheSameKeyAndBody(t *testing.T) {
