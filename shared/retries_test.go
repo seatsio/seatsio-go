@@ -1122,8 +1122,10 @@ func TestErrorResponsesToAReadKeepTheirShape(t *testing.T) {
 
 	require.Equal(t, &SeatsioError{Code: "EVENT_NOT_FOUND", Message: "Event not found"}, apiErr)
 	require.EqualError(t, otherErr, `server returned error 422. Body: {"errors": []}`)
-	_, isWriteFailure := WriteFailureOf(otherErr)
-	require.False(t, isWriteFailure)
+	_, apiErrIsWriteFailure := WriteFailureOf(apiErr)
+	require.False(t, apiErrIsWriteFailure)
+	_, otherErrIsWriteFailure := WriteFailureOf(otherErr)
+	require.False(t, otherErrIsWriteFailure)
 }
 
 func TestAnErrorResponseWithoutAnApiErrorToAWriteKeepsItsMessage(t *testing.T) {
