@@ -10,9 +10,7 @@ import (
 
 const IdempotencyKeyHeader = "idempotency-key"
 
-const keyHeaderTheTransportDoesNotReplay = "idempotency-key"
-
-var keyHeadersTheTransportReplays = []string{IdempotencyKeyHeader, "X-Idempotency-Key"}
+var keyHeadersTheTransportReplays = []string{"Idempotency-Key", "X-Idempotency-Key"}
 
 const idempotencyKeyStatusHeader = "Idempotency-Key-Status"
 
@@ -36,7 +34,7 @@ func sendOnlyTheCallsKey(r *req.Request, key string) {
 		}
 	}
 	if key != "" {
-		r.Headers[keyHeaderTheTransportDoesNotReplay] = []string{key}
+		r.Headers[IdempotencyKeyHeader] = []string{key}
 	}
 }
 
