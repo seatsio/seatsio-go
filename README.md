@@ -519,9 +519,9 @@ Other errors are not retried, and neither is a response that can't be decoded. A
 
 The wait between retries grows exponentially and is randomized (jitter), so that concurrent clients don't retry in lockstep. When the response has a `Retry-After` header in seconds, the client waits at least that long. When `Retry-After` asks for more than 30 seconds (a daily limit can ask for hours), the client doesn't retry and returns the error at once.
 
-By default the client retries 5 times before giving up (after 6 to 12 seconds of waiting, unless `Retry-After` asks for longer). Only a `429` or an `IDEMPOTENCY_KEY_IN_USE` can use all 5 retries. Any other failure (a request that didn't reach the server, a `5xx` or a lost response) is retried at most 2 times, so that a call makes at most 3 attempts while the server is having problems. Both kinds of retry count towards the 5. The waits of one call add up to at most 60 seconds, and no retry starts more than 5 minutes after the first attempt: when either limit is reached, the client gives up even if retries are left. When it gives up, it returns the error of the last attempt.
+By default the client retries 5 times before giving up (after 6 to 12 seconds of waiting, unless `Retry-After` asks for longer). Only a `429` or an `IDEMPOTENCY_KEY_IN_USE` can use all 5 retries. Any other failure (a request that didn't reach the server, a `5xx` or a lost response) is retried at most 2 times, so that a call makes at most 3 attempts while the server is having problems. Both kinds of retry count towards the 5. The waits of one call add up to at most 60 seconds: when that limit is reached, the client gives up even if retries are left. When it gives up, it returns the error of the last attempt.
 
-To change the maximum number of retries, call `SetMaxRetries` on the `SeatsioClient`. A maximum below 2 also lowers the retries after other failures; a higher maximum doesn't raise them.
+To change the maximum number of retries, call `SetMaxRetries` on the `SeatsioClient`. The maximum can't be more than 5: a higher value counts as 5, so every retry of a write is sent well within the 10 minutes the server keeps its key. A maximum below 2 also lowers the retries after other failures; a higher maximum doesn't raise them.
 
 ```go
 import (

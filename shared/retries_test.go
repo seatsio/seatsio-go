@@ -20,20 +20,12 @@ var uuidV4 = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-
 
 type fakeClock struct {
 	mu          sync.Mutex
-	now         time.Time
 	sleeps      []time.Duration
-	overrun     time.Duration
 	beforeSleep func()
 }
 
 func newFakeClock() *fakeClock {
-	return &fakeClock{now: time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)}
-}
-
-func (c *fakeClock) Now() time.Time {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.now
+	return &fakeClock{}
 }
 
 func (c *fakeClock) Sleep(ctx context.Context, d time.Duration) error {
@@ -46,14 +38,7 @@ func (c *fakeClock) Sleep(ctx context.Context, d time.Duration) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.sleeps = append(c.sleeps, d)
-	c.now = c.now.Add(d + c.overrun)
 	return nil
-}
-
-func (c *fakeClock) advance(d time.Duration) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	c.now = c.now.Add(d)
 }
 
 func (c *fakeClock) waits() []time.Duration {
@@ -727,6 +712,21 @@ func TestAMaxRetriesAboveFiveDoesNotRaiseTheRetriesAfterAFailure(t *testing.T) {
 	require.Len(t, server.requests(), 3)
 }
 
+func TestAMaxRetriesAboveFiveIsClampedToFive(t *testing.T) {
+	for name, busy := range map[string]func(...string) reply{"a 429": rateLimited, "a key in use": keyInUse} {
+		t.Run(name, func(t *testing.T) {
+			server := serve(t, busy(), busy(), busy(), busy(), busy(), busy(), busy(), ok())
+			client := clientFor(server.URL)
+			client.retries.SetMaxRetries(100)
+
+			_, err := client.post()
+
+			require.Error(t, err)
+			require.Len(t, server.requests(), 6)
+		})
+	}
+}
+
 func TestMaxRetriesZeroTurnsOffRetrying(t *testing.T) {
 	cases := map[string]func(*testClient) (*event, error){
 		"a lost response on a read": func(c *testClient) (*event, error) { return c.get() },
@@ -854,46 +854,6 @@ func TestAServerErrorFollowedByASuccessSucceeds(t *testing.T) {
 
 	require.NoError(t, err)
 	require.Equal(t, "anEvent", result.Key)
-}
-
-func TestNoRetryStartsMoreThanFiveMinutesAfterTheCallStarted(t *testing.T) {
-	var client *testClient
-	server := serve(t, func(w http.ResponseWriter, r *http.Request) {
-		client.clock.advance(4*time.Minute + 45*time.Second)
-		rateLimited("Retry-After", "16")(w, r)
-	}, ok())
-	client = clientFor(server.URL)
-
-	_, err := client.post()
-
-	require.Error(t, err)
-	require.Empty(t, client.clock.waits())
-	require.Len(t, server.requests(), 1)
-}
-
-func TestARetryWhoseWaitOverranTheFiveMinuteDeadlineIsNotSent(t *testing.T) {
-	server := serve(t, rateLimited(), ok())
-	client := clientFor(server.URL)
-	client.clock.overrun = 5 * time.Minute
-
-	_, err := client.post()
-
-	require.Error(t, err)
-	require.Len(t, server.requests(), 1)
-}
-
-func TestACallThatTookMoreThanFiveMinutesIsNotRetried(t *testing.T) {
-	var client *testClient
-	server := serve(t, func(w http.ResponseWriter, r *http.Request) {
-		client.clock.advance(5 * time.Minute)
-		rateLimited()(w, r)
-	}, ok())
-	client = clientFor(server.URL)
-
-	_, err := client.post()
-
-	require.Error(t, err)
-	require.Len(t, server.requests(), 1)
 }
 
 func TestACallThatTheCallerCancelsIsNotRetried(t *testing.T) {

@@ -17,24 +17,17 @@ import (
 	"github.com/imroc/req/v3"
 )
 
-const defaultMaxRetries = 5
+const maxRetriesAllowed = 5
 const maxRetriesAfterAFailure = 2
 const maxRetryAfter = 30 * time.Second
 const maxTotalRetryWait = 60 * time.Second
-const serverKeyRetention = 10 * time.Minute
-const retryDeadline = serverKeyRetention / 2
 const longerThanAnyWait = time.Duration(math.MaxInt64)
 
 type Clock interface {
-	Now() time.Time
 	Sleep(ctx context.Context, d time.Duration) error
 }
 
 type systemClock struct{}
-
-func (systemClock) Now() time.Time {
-	return time.Now()
-}
 
 func (systemClock) Sleep(ctx context.Context, d time.Duration) error {
 	timer := time.NewTimer(d)
@@ -59,12 +52,12 @@ func NewRetries() *Retries {
 
 func newRetries(clock Clock, random func(n int64) int64) *Retries {
 	retries := &Retries{clock: clock, random: random}
-	retries.maxRetries.Store(defaultMaxRetries)
+	retries.maxRetries.Store(maxRetriesAllowed)
 	return retries
 }
 
 func (r *Retries) SetMaxRetries(count int) {
-	r.maxRetries.Store(int64(count))
+	r.maxRetries.Store(int64(min(count, maxRetriesAllowed)))
 }
 
 type callContextKey struct{}
@@ -73,7 +66,6 @@ type attemptContextKey struct{}
 
 type call struct {
 	idempotencyKey    string
-	startedAt         time.Time
 	outcomeIsUnknown  bool
 	retryCount        int
 	failureRetryCount int
@@ -111,7 +103,7 @@ func markWholeBodyRead(body []byte, r *req.Request, _ *req.Response) ([]byte, er
 func (r *Retries) roundTrip(next req.RoundTripper) req.RoundTripper {
 	return req.RoundTripFunc(func(request *req.Request) (*req.Response, error) {
 		callerContext := request.Context()
-		c := &call{startedAt: r.clock.Now()}
+		c := &call{}
 		if isWrite(request.Method) {
 			c.idempotencyKey = newIdempotencyKey()
 		}
@@ -235,14 +227,7 @@ func (r *Retries) waitBeforeRetry(ctx context.Context, c *call, result attemptRe
 		return false
 	}
 	wait := min(max(r.jitteredBackoff(c.retryCount), retryAfter), remaining)
-	deadline := c.startedAt.Add(retryDeadline)
-	if r.clock.Now().Add(wait).After(deadline) {
-		return false
-	}
 	if r.clock.Sleep(ctx, wait) != nil {
-		return false
-	}
-	if r.clock.Now().After(deadline) {
 		return false
 	}
 	c.retryCount++
