@@ -14,6 +14,8 @@ func TestMain(m *testing.M) {
 	m.Run()
 }
 
+const shortestTotalJitteredBackoff = (400 + 800 + 1600 + 3200 + 6400) / 2 * time.Millisecond
+
 func TestAbortsEventuallyIfServerKeepsReturning429(t *testing.T) {
 	t.Parallel()
 	start := time.Now()
@@ -22,9 +24,9 @@ func TestAbortsEventuallyIfServerKeepsReturning429(t *testing.T) {
 		R().
 		Get("/status/429")
 
-	elapsed := time.Now().Sub(start)
-	require.Greater(t, int(elapsed.Seconds()), 10)
-	require.Less(t, int(elapsed.Seconds()), 35)
+	elapsed := time.Since(start)
+	require.GreaterOrEqual(t, elapsed, shortestTotalJitteredBackoff)
+	require.Less(t, elapsed, 25*time.Second)
 	require.Equal(t, 429, response.StatusCode)
 }
 
